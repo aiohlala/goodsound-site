@@ -315,9 +315,130 @@
     .footer a:hover {
       text-decoration: underline;
     }
+
+    /* PIN Gate Overlay (matching Friendship Beta PIN lock) */
+    body.pin-locked {
+      overflow: hidden;
+    }
+    body.pin-locked .container {
+      filter: blur(18px);
+      pointer-events: none;
+      user-select: none;
+      visibility: hidden;
+    }
+    .pin-gate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(7, 9, 19, 0.94);
+      backdrop-filter: blur(14px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .pin-gate-card {
+      width: 100%;
+      max-width: 380px;
+      background: #12182B;
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: 20px;
+      padding: 32px 26px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+    .pin-gate-icon {
+      font-size: 42px;
+      margin-bottom: 12px;
+    }
+    .pin-gate-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+    }
+    .pin-gate-desc {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+    .pin-gate-input {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(7, 9, 19, 0.85);
+      color: #F8FAFC;
+      font-size: 22px;
+      letter-spacing: 10px;
+      text-align: center;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .pin-gate-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+    }
+    .pin-gate-input.shake {
+      animation: pinShake 0.4s ease;
+      border-color: #EF4444;
+    }
+    @keyframes pinShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      50% { transform: translateX(8px); }
+      75% { transform: translateX(-5px); }
+    }
+    .pin-gate-error {
+      color: #F87171;
+      font-size: 13px;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .pin-gate-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pin-gate-submit {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #6366F1, #8B5CF6);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pin-gate-back {
+      display: inline-block;
+      color: var(--text-secondary);
+      font-size: 13px;
+      text-decoration: none;
+      margin-top: 4px;
+    }
+    .pin-gate-back:hover {
+      color: #A5B4FC;
+    }
   </style>
 </head>
-<body>
+<body class="pin-locked">
+
+  <div id="pin-gate" class="pin-gate-overlay" role="dialog" aria-modal="true" aria-labelledby="pinGateTitle">
+    <div class="pin-gate-card">
+      <div class="pin-gate-icon">🔐</div>
+      <h2 id="pinGateTitle" class="pin-gate-title">音效試聽室專屬驗證</h2>
+      <p class="pin-gate-desc">此區為內部試聽頁面，請輸入 4 位數 PIN 碼以解鎖檢視與試聽。</p>
+      <input type="password" id="preview-pin-input" class="pin-gate-input" maxlength="4" placeholder="••••" autocomplete="off" inputmode="numeric">
+      <div id="preview-pin-error" class="pin-gate-error">⚠️ PIN 碼不正確，請重新輸入</div>
+      <div class="pin-gate-actions">
+        <button type="button" class="pin-gate-submit" onclick="verifyPreviewPin()">解鎖試聽室</button>
+        <a href="index.html" class="pin-gate-back">← 返回 Snoozy 官方首頁</a>
+      </div>
+    </div>
+  </div>
 
   <div class="container">
     <div class="header">
@@ -744,6 +865,47 @@
   </div>
 
   <script>
+    const CORRECT_PREVIEW_PIN = "8888";
+
+    function unlockPreviewPage() {
+      document.body.classList.remove('pin-locked');
+      const gate = document.getElementById('pin-gate');
+      if (gate) gate.style.display = 'none';
+    }
+
+    function verifyPreviewPin() {
+      const input = document.getElementById('preview-pin-input');
+      const err = document.getElementById('preview-pin-error');
+      if (!input) return;
+      if (input.value.trim() === CORRECT_PREVIEW_PIN) {
+        sessionStorage.setItem('goodsound_beta_auth', CORRECT_PREVIEW_PIN);
+        unlockPreviewPage();
+      } else {
+        if (err) err.style.display = 'block';
+        input.classList.add('shake');
+        setTimeout(() => input.classList.remove('shake'), 420);
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (sessionStorage.getItem('goodsound_beta_auth') === CORRECT_PREVIEW_PIN) {
+        unlockPreviewPage();
+        return;
+      }
+      const input = document.getElementById('preview-pin-input');
+      if (input) {
+        setTimeout(() => input.focus(), 120);
+        input.addEventListener('input', function() {
+          if (this.value.length === 4) verifyPreviewPin();
+        });
+        input.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter') verifyPreviewPin();
+        });
+      }
+    });
+
     function toggleLoop(audioId, btn) {
       const audio = document.getElementById(audioId);
       if (!audio) return;
